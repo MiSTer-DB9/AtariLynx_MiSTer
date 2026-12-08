@@ -269,7 +269,7 @@ assign USER_OUT = {USER_OUT_DRIVE[7:1], USER_OUT_DRIVE[0] & comlynx_tx};
 
 assign VGA_F1 = 0;
 
-assign {UART_RTS, UART_TXD, UART_DTR} = 0;
+assign {UART_RTS, UART_DTR} = 0;
 
 assign {SD_SCK, SD_MOSI, SD_CS} = 'Z;
 
@@ -295,7 +295,7 @@ assign AUDIO_MIX = status[8:7];
 
 `include "build_id.v" 
 localparam CONF_STR = {
-	"AtariLynx;SS3E000000:20000;",
+	"AtariLynx;SS3E000000:20000,UART62500;",
 	"FS,LNXLYX;",
     "-;",
 	"C,Cheats;",
@@ -436,6 +436,7 @@ wire [31:0] joystick_1 = joydb_2ena ?
 
 
 
+wire [7:0] uart_mode;
 
 hps_io #(.CONF_STR(CONF_STR), .WIDE(1)) hps_io
 (
@@ -451,6 +452,7 @@ hps_io #(.CONF_STR(CONF_STR), .WIDE(1)) hps_io
 	.ioctl_index(filetype),
 	
 	.status(status),
+	.uart_mode(uart_mode),
 	.status_menumask({~gg_active, cart_ready}),
 	// [MiSTer-DB9 BEGIN] - widened to 128 bits, preserve [127:64] (joy_type at [127:125], joy_2p at [124])
 	.status_in({status[127:39],ss_slot,status[36:0]}),
@@ -575,7 +577,10 @@ wire reset = (RESET | status[0] | buttons[1] | cart_download);
 
 wire comlynx_tx;
 // ComLynx is an open-drain shared bus: USER port bit 0 is the single DATA line.
-wire comlynx_rx = USER_IN[0] & comlynx_tx;
+// With a UART connection chosen in the OSD, the HPS's /dev/ttyS1 is on the bus too.
+wire comlynx_uart = |uart_mode;
+wire comlynx_rx = USER_IN[0] & comlynx_tx & (~comlynx_uart | UART_RXD);
+assign UART_TXD = comlynx_uart & comlynx_tx;
 
 // [MiSTer-DB9 BEGIN] - ComLynx tx folded into joydb USER_OUT mux above; original upstream line preserved for rerere learning
 //assign USER_OUT = {6'b111111, comlynx_tx};
